@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "anvilscribble",
+  "version": "1.0.0",
+  "name": "Anvil Scribble",
+  "description": "Örste eşyalara renkli ve biçimli ad ver.",
+  "environment": "*",
+  "mixins": ["anvilscribble.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.4", "java": ">=25" }
+}

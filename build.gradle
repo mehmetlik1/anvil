@@ -1,0 +1,20 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
+}
+
+version = '1.0.0+26.4'
+group = 'dev.anvilscribble'
+
+dependencies {
+	minecraft "com.mojang:minecraft:26.4"
+	implementation "net.fabricmc:fabric-loader:0.20.1"
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 25
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
