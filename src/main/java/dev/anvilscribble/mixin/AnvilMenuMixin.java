@@ -20,7 +20,7 @@ abstract class AnvilMenuMixin {
 	@Inject(method = "validateName", at = @At("HEAD"), cancellable = true)
 	private static void anvilscribble$validate(String name, CallbackInfoReturnable<String> cir) {
 		String filtered = StringUtil.filterText(name);
-		boolean ok = filtered.length() <= 200 && Codes.decode(filtered).getString().length() <= 50;
+		boolean ok = filtered.length() <= 1200 && Codes.decode(filtered).getString().length() <= 50;
 		cir.setReturnValue(ok ? filtered : null);
 	}
 
