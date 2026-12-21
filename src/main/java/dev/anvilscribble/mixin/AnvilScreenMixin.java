@@ -182,7 +182,7 @@ abstract class AnvilScreenMixin extends Screen {
 
 	@Unique
 	private void anvilscribble$applyHidden() {
-		for (AbstractWidget widget : this.anvilscribble$tools) widget.visible = !anvilscribble$hidden;
+	for (AbstractWidget widget : this.anvilscribble$tools) { this.removeWidget(widget); if (!anvilscribble$hidden) this.addRenderableWidget(widget); }
 		if (anvilscribble$hidden) this.setFocused(this.name);
 	}
 
