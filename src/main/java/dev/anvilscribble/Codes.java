@@ -73,10 +73,15 @@ public final class Codes {
 
 	public static String encode(Component component) {
 		StringBuilder out = new StringBuilder();
-		String last = "";
+		String last = write(component, Style.EMPTY, out, "");
+		return out.toString();
+	}
 
-		for (Component piece : component.toFlatList(Style.EMPTY)) {
-			Style style = piece.getStyle();
+	private static String write(Component component, Style parent, StringBuilder out, String last) {
+		Style style = component.getStyle().applyTo(parent);
+		String text = component.plainCopy().getString();
+
+		if (!text.isEmpty()) {
 			StringBuilder codes = new StringBuilder();
 			if (style.getColor() != null) {
 				int rgb = style.getColor().getValue();
@@ -97,10 +102,13 @@ public final class Codes {
 				out.append(current);
 				last = current;
 			}
-			out.append(piece.getString().replace("&", "&&"));
+			out.append(text.replace("&", "&&"));
 		}
 
-		return out.toString();
+		for (Component sibling : component.getSiblings()) {
+			last = write(sibling, style, out, last);
+		}
+		return last;
 	}
 
 	private Codes() {}
