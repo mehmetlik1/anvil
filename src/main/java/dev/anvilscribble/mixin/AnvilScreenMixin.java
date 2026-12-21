@@ -30,7 +30,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AnvilScreen.class)
 abstract class AnvilScreenMixin extends Screen {
@@ -68,7 +67,6 @@ abstract class AnvilScreenMixin extends Screen {
 		this.anvilscribble$preview = anvilscribble$add(Component.literal("Önizleme"), "Adın görüneceği hali",
 				() -> {}, left, y - 20, 176);
 
-		// Sağ taraf: renkler ve stiller
 		String[] colorNames = {
 			"Siyah", "Koyu mavi", "Koyu yeşil", "Koyu turkuaz", "Koyu kırmızı", "Mor", "Altın", "Gri",
 			"Koyu gri", "Mavi", "Yeşil", "Turkuaz", "Kırmızı", "Pembe", "Sarı", "Beyaz"
@@ -94,7 +92,6 @@ abstract class AnvilScreenMixin extends Screen {
 			anvilscribble$tool(labels[i], tip, () -> anvilscribble$format(code), right, y + 68 + i * 16, 71);
 		}
 
-		// Sol taraf: efektler, özel renk, favoriler
 		anvilscribble$tool(Component.literal("Gökkuşağı"), "Her harfi ayrı renge boyar",
 				this::anvilscribble$rainbow, side, y, 71);
 		anvilscribble$tool(Component.literal("Geri al"), "Son düğme işlemini geri alır", () -> {
@@ -133,7 +130,6 @@ abstract class AnvilScreenMixin extends Screen {
 		this.anvilscribble$favoriteButton = anvilscribble$tool(Component.literal("Favori yok"),
 				"Tıkla: uygula ve sıradakine geç. Shift: sil", this::anvilscribble$useFavorite, side, y + 160, 71);
 
-		// Alt taraf: semboller
 		String[] symbols = {"★", "⚔", "❤", "☠", "⚡", "✦", "☀", "❄"};
 		for (int i = 0; i < symbols.length; i++) {
 			String symbol = symbols[i];
@@ -149,7 +145,7 @@ abstract class AnvilScreenMixin extends Screen {
 			anvilscribble$applyHidden();
 		}, right, y - 20, 71);
 
-		anvilscribble$applyHidden();
+		if (anvilscribble$hidden) anvilscribble$applyHidden();
 		anvilscribble$updateFavoriteLabel();
 		anvilscribble$updatePreview(this.name.getValue());
 	}
@@ -182,7 +178,10 @@ abstract class AnvilScreenMixin extends Screen {
 
 	@Unique
 	private void anvilscribble$applyHidden() {
-	for (AbstractWidget widget : this.anvilscribble$tools) { this.removeWidget(widget); if (!anvilscribble$hidden) this.addRenderableWidget(widget); }
+		for (AbstractWidget widget : this.anvilscribble$tools) {
+			this.removeWidget(widget);
+			if (!anvilscribble$hidden) this.addRenderableWidget(widget);
+		}
 		if (anvilscribble$hidden) this.setFocused(this.name);
 	}
 
@@ -354,12 +353,13 @@ abstract class AnvilScreenMixin extends Screen {
 	}
 
 	// Renk kutusuna yazarken "E" tuşu örsü kapatmasın.
-	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
-	private void anvilscribble$keys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+	@Override
+	public boolean keyPressed(KeyEvent event) {
 		if (this.getFocused() instanceof EditBox box && box != this.name && !event.isEscape()) {
 			box.keyPressed(event);
-			cir.setReturnValue(true);
+			return true;
 		}
+		return super.keyPressed(event);
 	}
 
 	@Override
