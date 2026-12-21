@@ -1,7 +1,6 @@
 package dev.anvilscribble;
 
 import java.util.Locale;
-import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -74,9 +73,10 @@ public final class Codes {
 
 	public static String encode(Component component) {
 		StringBuilder out = new StringBuilder();
-		String[] last = {""};
+		String last = "";
 
-		component.visit((style, part) -> {
+		for (Component piece : component.toFlatList(Style.EMPTY)) {
+			Style style = piece.getStyle();
 			StringBuilder codes = new StringBuilder();
 			if (style.getColor() != null) {
 				int rgb = style.getColor().getValue();
@@ -92,14 +92,13 @@ public final class Codes {
 			if (style.isObfuscated()) codes.append("&k");
 
 			String current = codes.toString();
-			if (!current.equals(last[0])) {
-				if (!last[0].isEmpty()) out.append("&r");
+			if (!current.equals(last)) {
+				if (!last.isEmpty()) out.append("&r");
 				out.append(current);
-				last[0] = current;
+				last = current;
 			}
-			out.append(part.replace("&", "&&"));
-			return Optional.empty();
-		}, Style.EMPTY);
+			out.append(piece.getString().replace("&", "&&"));
+		}
 
 		return out.toString();
 	}
