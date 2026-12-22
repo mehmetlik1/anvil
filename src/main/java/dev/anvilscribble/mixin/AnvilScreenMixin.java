@@ -1,6 +1,7 @@
 package dev.anvilscribble.mixin;
 
 import dev.anvilscribble.Codes;
+import dev.anvilscribble.ColorWheel;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import net.fabricmc.loader.api.FabricLoader;
@@ -38,6 +40,8 @@ abstract class AnvilScreenMixin extends Screen {
 	@Unique private static final int anvilscribble$MAX = 1200;
 	@Unique private static boolean anvilscribble$hidden;
 	@Unique private static int anvilscribble$tab;
+	@Unique private static int anvilscribble$slot;
+	@Unique private static int anvilscribble$custom = 0xFF8800;
 	@Unique private static final String[] anvilscribble$stops = {"#FF0000", "#FFFF00", ""};
 
 	@Unique private final List<AbstractWidget> anvilscribble$panel = new ArrayList<>();
@@ -128,7 +132,7 @@ abstract class AnvilScreenMixin extends Screen {
 					left + (i % 3) * 59, y + 170 + (i / 3) * 16, 58);
 		}
 
-		String[] tabs = {"Renk", "Geçiş", "Favori"};
+		String[] tabs = {"Renk", "Geçiş", "Tema", "Favori"};
 		for (int i = 0; i < tabs.length; i++) {
 			int tab = i;
 			Component label = anvilscribble$tab == i
@@ -137,18 +141,19 @@ abstract class AnvilScreenMixin extends Screen {
 				anvilscribble$tab = tab;
 				this.anvilscribble$page = 0;
 				anvilscribble$rebuild();
-			}, x + i * 36, y, 36);
+			}, x + (i % 2) * 54, y + (i / 2) * 16, 53);
 		}
 
-		if (anvilscribble$tab == 0) anvilscribble$colorTab(x, y + 18);
-		else if (anvilscribble$tab == 1) anvilscribble$gradientTab(x, y + 18);
-		else anvilscribble$favoriteTab(x, y + 18);
+		if (anvilscribble$tab == 0) anvilscribble$colorTab(x, y + 34);
+		else if (anvilscribble$tab == 1) anvilscribble$gradientTab(x, y + 34);
+		else if (anvilscribble$tab == 2) anvilscribble$themeTab(x, y + 34);
+		else anvilscribble$favoriteTab(x, y + 34);
 
 		anvilscribble$add("Geri al", "Son düğme işlemini geri alır", () -> {
 			if (anvilscribble$ready() && !this.anvilscribble$history.isEmpty()) {
 				this.name.setValue(this.anvilscribble$history.pop());
 			}
-		}, x, y + 151, 108);
+		}, x, y + 156, 108);
 	}
 
 	@Unique
@@ -156,14 +161,19 @@ abstract class AnvilScreenMixin extends Screen {
 		for (int i = 0; i < 16; i++) {
 			String code = "&" + Codes.COLOR_CODES.charAt(i);
 			anvilscribble$add(Component.literal("■").withColor(Codes.COLORS[i]), "Shift: tüm ad",
-					() -> anvilscribble$format(code), x + (i % 4) * 27, y + (i / 4) * 16, 26);
+					() -> anvilscribble$format(code), x + (i % 8) * 13 + 2, y + (i / 8) * 15, 13);
 		}
 
-		EditBox hex = anvilscribble$box("#FF8800", 7, x, y + 68, 60);
-		anvilscribble$add("Uygula", "Özel rengi uygular (Shift: tüm ad)", () -> {
-			int color = anvilscribble$parse(hex.getValue());
-			if (color >= 0) anvilscribble$format(String.format(Locale.ROOT, "&#%06X", color));
-		}, x + 62, y + 68, 46);
+		Button apply = anvilscribble$button(Component.literal("■").withColor(anvilscribble$custom),
+				"Çemberden seçilen rengi uygular (Shift: tüm ad)",
+				() -> anvilscribble$format(String.format(Locale.ROOT, "&#%06X", anvilscribble$custom)),
+				x + 70, y + 49, 38);
+		this.addRenderableWidget(apply);
+		this.anvilscribble$panel.add(apply);
+		anvilscribble$wheel(x, y + 32, rgb -> {
+			anvilscribble$custom = rgb;
+			apply.setMessage(Component.literal("■").withColor(rgb));
+		});
 
 		String[] symbols = {"★", "⚔", "❤", "☠", "⚡", "✦", "☀", "❄"};
 		for (int i = 0; i < symbols.length; i++) {
@@ -177,19 +187,47 @@ abstract class AnvilScreenMixin extends Screen {
 	}
 
 	@Unique
+	private void anvilscribble$wheel(int x, int y, IntConsumer onPick) {
+		ColorWheel wheel = new ColorWheel(x, y, onPick);
+		this.addRenderableWidget(wheel);
+		this.anvilscribble$panel.add(wheel);
+	}
+
+	@Unique
+	private Component anvilscribble$slotLabel(int index) {
+		int color = anvilscribble$parse(anvilscribble$stops[index]);
+		Component square = color < 0 ? Component.literal("-") : Component.literal("■").withColor(color);
+		if (index != anvilscribble$slot) return square;
+		return Component.literal("[").append(square).append("]");
+	}
+
+	@Unique
 	private void anvilscribble$gradientTab(int x, int y) {
+		Button[] slots = new Button[3];
 		for (int i = 0; i < 3; i++) {
 			int index = i;
-			EditBox box = anvilscribble$box(anvilscribble$stops[i], 7, x + i * 36, y, 35);
-			box.setResponder(value -> anvilscribble$stops[index] = value);
-			box.setTooltip(Tooltip.create(Component.literal(i == 2 ? "3. renk (boş bırakılabilir)" : (i + 1) + ". renk")));
+			slots[i] = anvilscribble$button(anvilscribble$slotLabel(i),
+					i == 2 ? "3. renk (Shift: kaldır)" : (i + 1) + ". renk: seç, sonra çembere tıkla", () -> {
+				anvilscribble$slot = index;
+				if (index == 2 && Minecraft.getInstance().hasShiftDown()) anvilscribble$stops[2] = "";
+				anvilscribble$rebuild();
+			}, x + i * 36, y, 35);
+			this.addRenderableWidget(slots[i]);
+			this.anvilscribble$panel.add(slots[i]);
 		}
-		anvilscribble$add("Uygula", "Kutulardaki renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 16, 53);
-		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 16, 53);
+		anvilscribble$wheel(x + 21, y + 18, rgb -> {
+			anvilscribble$stops[anvilscribble$slot] = String.format(Locale.ROOT, "#%06X", rgb);
+			slots[anvilscribble$slot].setMessage(anvilscribble$slotLabel(anvilscribble$slot));
+		});
+		anvilscribble$add("Uygula", "Seçili renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 73, 53);
+		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 73, 53);
+	}
 
+	@Unique
+	private void anvilscribble$themeTab(int x, int y) {
 		// Hazır temalar ve kaydedilenler: ad;renk1;renk2;renk3
 		List<String> all = new ArrayList<>(List.of(
-				"Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;"));
+				"Turuncu-Mor;#FF8800;#AA00FF;", "Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;"));
 		all.addAll(this.anvilscribble$themes);
 		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 4);
 
@@ -200,9 +238,9 @@ abstract class AnvilScreenMixin extends Screen {
 			String[] parts = theme.split(";", -1);
 			if (parts.length < 4) continue;
 			anvilscribble$add(Component.literal(parts[0]).withColor(Math.max(0, anvilscribble$parse(parts[1]))),
-					index < 3 ? "Hazır tema" : "Tıkla: uygula. Shift: sil", () -> {
+					index < 4 ? "Hazır tema" : "Tıkla: uygula. Shift: sil", () -> {
 				if (Minecraft.getInstance().hasShiftDown()) {
-					if (index >= 3) {
+					if (index >= 4) {
 						this.anvilscribble$themes.remove(theme);
 						anvilscribble$save("anvilscribble-temalar.txt", this.anvilscribble$themes);
 						anvilscribble$rebuild();
@@ -212,12 +250,12 @@ abstract class AnvilScreenMixin extends Screen {
 				System.arraycopy(parts, 1, anvilscribble$stops, 0, 3);
 				anvilscribble$rebuild();
 				anvilscribble$gradient();
-			}, x, y + 34 + row * 16, 108);
+			}, x, y + row * 16, 108);
 		}
-		anvilscribble$pager(x, y + 99, (all.size() - 1) / 4);
+		anvilscribble$pager(x, y + 65, (all.size() - 1) / 4);
 
-		EditBox themeName = anvilscribble$box("Temam", 16, x, y + 116, 60);
-		anvilscribble$add("Kaydet", "Üstteki renkleri bu adla kaydeder", () -> {
+		EditBox themeName = anvilscribble$box("Temam", 16, x, y + 82, 60);
+		anvilscribble$add("Kaydet", "Geçiş sekmesindeki renkleri bu adla kaydeder", () -> {
 			if (anvilscribble$parse(anvilscribble$stops[0]) < 0 || anvilscribble$parse(anvilscribble$stops[1]) < 0) return;
 			String title = themeName.getValue().replace(";", "").trim();
 			if (title.isEmpty()) return;
@@ -226,7 +264,7 @@ abstract class AnvilScreenMixin extends Screen {
 			this.anvilscribble$themes.add(title + ";" + String.join(";", anvilscribble$stops));
 			anvilscribble$save("anvilscribble-temalar.txt", this.anvilscribble$themes);
 			anvilscribble$rebuild();
-		}, x + 62, y + 116, 46);
+		}, x + 62, y + 82, 46);
 	}
 
 	@Unique
@@ -239,10 +277,10 @@ abstract class AnvilScreenMixin extends Screen {
 			anvilscribble$rebuild();
 		}, x, y, 108);
 
-		int pages = Math.max(0, this.anvilscribble$favorites.size() - 1) / 6;
+		int pages = Math.max(0, this.anvilscribble$favorites.size() - 1) / 5;
 		this.anvilscribble$page = Math.min(this.anvilscribble$page, pages);
-		for (int row = 0; row < 6; row++) {
-			int index = this.anvilscribble$page * 6 + row;
+		for (int row = 0; row < 5; row++) {
+			int index = this.anvilscribble$page * 5 + row;
 			if (index >= this.anvilscribble$favorites.size()) break;
 			String favorite = this.anvilscribble$favorites.get(index);
 			anvilscribble$add(Codes.decode(favorite), "Tıkla: uygula. Shift: sil", () -> {
@@ -255,7 +293,7 @@ abstract class AnvilScreenMixin extends Screen {
 				}
 			}, x, y + 18 + row * 16, 108);
 		}
-		anvilscribble$pager(x, y + 115, pages);
+		anvilscribble$pager(x, y + 99, pages);
 	}
 
 	@Unique

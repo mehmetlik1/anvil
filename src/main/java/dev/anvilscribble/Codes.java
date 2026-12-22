@@ -73,7 +73,7 @@ public final class Codes {
 
 	public static String encode(Component component) {
 		StringBuilder out = new StringBuilder();
-		String last = write(component, Style.EMPTY, out, "");
+		write(component, Style.EMPTY, out, "");
 		return out.toString();
 	}
 
