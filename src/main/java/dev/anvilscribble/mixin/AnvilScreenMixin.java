@@ -27,7 +27,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -223,7 +222,7 @@ abstract class AnvilScreenMixin extends Screen {
 		anvilscribble$add("Rastgele", "Rastgele bir tema uygular", () -> {
 			if (!anvilscribble$ready() || this.name.getValue().isBlank()) return;
 			anvilscribble$randomTheme();
-			anvilscribble$sound(SoundEvents.BOOK_PAGE_TURN);
+			anvilscribble$sound(1.0f);
 			anvilscribble$rebuild();
 		}, x, y, 60);
 		anvilscribble$add("Sürpriz", "Rastgele tema, çerçeve ve stil", this::anvilscribble$surprise, x, y + 18, 60);
@@ -239,11 +238,11 @@ abstract class AnvilScreenMixin extends Screen {
 	}
 
 	@Unique
-	private static void anvilscribble$sound(SoundEvent sound) {
+	private static void anvilscribble$sound(float pitch) {
 		List<String> settings = new ArrayList<>();
 		anvilscribble$load("anvilscribble-ayarlar.txt", settings);
 		if (!settings.contains("sessiz")) {
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f));
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, pitch, 1.0f));
 		}
 	}
 
@@ -295,7 +294,7 @@ abstract class AnvilScreenMixin extends Screen {
 		// Tek "Geri al" ile eski ada dönülsün.
 		while (this.anvilscribble$history.size() > before) this.anvilscribble$history.pop();
 		this.anvilscribble$history.push(original);
-		anvilscribble$sound(SoundEvents.ENCHANTMENT_TABLE_USE);
+		anvilscribble$sound(1.6f);
 		anvilscribble$rebuild();
 	}
 
@@ -425,7 +424,7 @@ abstract class AnvilScreenMixin extends Screen {
 				System.arraycopy(parts, 1, anvilscribble$stops, 0, 3);
 				anvilscribble$rebuild();
 				anvilscribble$gradient();
-				anvilscribble$sound(SoundEvents.BOOK_PAGE_TURN);
+				anvilscribble$sound(1.0f);
 			}, x, y + row * 16, 93);
 		}
 		anvilscribble$pager(x, y + 81, (all.size() - 1) / 5);
