@@ -371,19 +371,39 @@ abstract class AnvilScreenMixin extends Screen {
 			this.addRenderableWidget(slots[i]);
 			this.anvilscribble$panel.add(slots[i]);
 		}
-		EditBox hex = anvilscribble$box(anvilscribble$stops[anvilscribble$slot], 7, x + 21, y + 72, 66);
+		EditBox hex = anvilscribble$box(anvilscribble$stops[anvilscribble$slot], 7, x + 21, y + 71, 66);
 		ColorWheel wheel = anvilscribble$wheel(x + 21, y + 18,
 				rgb -> hex.setValue(String.format(Locale.ROOT, "#%06X", rgb)));
 		wheel.setColor(Math.max(0, anvilscribble$parse(anvilscribble$stops[anvilscribble$slot])));
+		// Seçili kutunun rengine uyan renkler; boşsa ilk renk temel alınır.
+		float[] turns = {0.5f, 1f / 12, -1f / 12};
+		String[] tips = {"Karşıt renk", "Yakın renk", "Yakın renk"};
+		int current = anvilscribble$parse(anvilscribble$stops[anvilscribble$slot]);
+		int[] base = {current >= 0 ? current : Math.max(0, anvilscribble$parse(anvilscribble$stops[0]))};
+		Button[] matches = new Button[3];
+		for (int i = 0; i < 3; i++) {
+			float turn = turns[i];
+			matches[i] = anvilscribble$button(
+					Component.literal("■").withColor(ColorWheel.rotate(base[0], turn)),
+					"Uyumlu: " + tips[i] + " (seçili kutuya yazar)",
+					() -> hex.setValue(String.format(Locale.ROOT, "#%06X", ColorWheel.rotate(base[0], turn))),
+					x + i * 36, y + 105, 35);
+			this.addRenderableWidget(matches[i]);
+			this.anvilscribble$panel.add(matches[i]);
+		}
 		hex.setResponder(value -> {
 			int color = anvilscribble$parse(value);
 			if (color < 0) return;
 			anvilscribble$stops[anvilscribble$slot] = String.format(Locale.ROOT, "#%06X", color);
+			base[0] = color;
+			for (int n = 0; n < 3; n++) {
+				matches[n].setMessage(Component.literal("■").withColor(ColorWheel.rotate(color, turns[n])));
+			}
 			wheel.setColor(color);
 			slots[anvilscribble$slot].setMessage(anvilscribble$slotLabel(anvilscribble$slot));
 		});
-		anvilscribble$add("Uygula", "Seçili renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 90, 53);
-		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 90, 53);
+		anvilscribble$add("Uygula", "Seçili renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 88, 53);
+		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 88, 53);
 	}
 
 	@Unique
