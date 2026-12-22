@@ -385,8 +385,13 @@ abstract class AnvilScreenMixin extends Screen {
 			float turn = turns[i];
 			matches[i] = anvilscribble$button(
 					Component.literal("■").withColor(ColorWheel.rotate(base[0], turn)),
-					"Uyumlu: " + tips[i] + " (seçili kutuya yazar)",
-					() -> hex.setValue(String.format(Locale.ROOT, "#%06X", ColorWheel.rotate(base[0], turn))),
+					"Uyumlu: " + tips[i] + " (sıradaki kutuya yazar)",
+					() -> {
+						// Seçili kutu değişmez; sonuç bir sonraki kutuya gider (3'ten sonra 1).
+						int next = (anvilscribble$slot + 1) % 3;
+						anvilscribble$stops[next] = String.format(Locale.ROOT, "#%06X", ColorWheel.rotate(base[0], turn));
+						slots[next].setMessage(anvilscribble$slotLabel(next));
+					},
 					x + i * 36, y + 105, 35);
 			this.addRenderableWidget(matches[i]);
 			this.anvilscribble$panel.add(matches[i]);
