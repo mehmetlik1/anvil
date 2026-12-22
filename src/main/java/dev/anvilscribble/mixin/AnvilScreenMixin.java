@@ -243,7 +243,31 @@ abstract class AnvilScreenMixin extends Screen {
 				"Bakır;#7A3B10;#C86F32;#FFC08A", "Gümüş;#777788;#FFFFFF;#9999AA",
 				"Kan;#FF2222;#660000;", "Kutup;#00FFAA;#00CCFF;#AA66FF",
 				"Neon;#FF00CC;#00FFFF;#CCFF00", "Karpuz;#22AA33;#FFFFFF;#FF3355",
-				"Sonbahar;#AA3300;#FF9900;#886600", "Gri;#FFFFFF;#333333;"));
+				"Sonbahar;#AA3300;#FF9900;#886600", "Gri;#FFFFFF;#333333;",
+				"Şafak;#FF5E62;#FF9966;#FFE29F", "Alacakaranlık;#2C3E70;#7B4397;#DC2430",
+				"Sakura;#FF9EC4;#FFD6E7;#FF77AA", "Lavanta;#9D7BD8;#C9B6F2;#F1EAFF",
+				"Turkuaz;#006D77;#00C2C7;#B8FFF9", "Zeytin;#556B2F;#8FAE3C;#D9E68C",
+				"Kiraz;#8B0028;#E0115F;#FF8FAB", "Limon;#FFF200;#D4FF00;#88DD00",
+				"Portakal;#FF6A00;#FF9E2C;#FFD27F", "Mango;#FFB000;#FF7A30;#FF3D68",
+				"Çilek;#D7263D;#FF5C77;#FFC2CC", "Üzüm;#4B1D6B;#8E3FA8;#C77DDB",
+				"Yaban Mersini;#1E2A78;#4A5FD1;#A5B4FC", "Karamel;#8A4B14;#D2903C;#F6D39A",
+				"Kahve;#3B2414;#7A5230;#C9A27E", "Vanilya;#FFF3C4;#FFE8D6;#FFD9A0",
+				"Pamuk Şeker;#FFB3E6;#B3E5FF;#E0BBFF", "Sakız;#FF66C4;#FF99DD;#66E0FF",
+				"Denizkızı;#00C9A7;#4D8DFF;#B967FF", "Mercan;#FF6F61;#FF9A8B;#FFD3B6",
+				"Safir;#082567;#0F52BA;#6FA8FF", "Yakut;#4A0010;#9B111E;#FF4466",
+				"Ametist;#5A2A82;#9966CC;#E3C8FF", "Elmas;#B9F2FF;#FFFFFF;#7DE2FF",
+				"Netherit;#3A3538;#6B5E66;#A89BA3", "Redstone;#5A0000;#FF0000;#FF6B4A",
+				"Lapis;#102A71;#2657C4;#7FA3F0", "Prizmarin;#2E6F69;#63B5A4;#B5F2E0",
+				"Ender;#0B3D35;#1F9E89;#C46BE8", "Nether;#4D0A0A;#A32A1F;#FF8A3D",
+				"End;#3B2A57;#A58AC9;#EEF6B4", "Warden;#05222B;#0E6B75;#39E6E6",
+				"Creeper;#0F7A1F;#5FD35F;#1A3D1A", "Sculk;#031B22;#0A4A57;#29DFEB",
+				"Ejderha;#1A0033;#7A00CC;#FF33FF", "Anka;#FF0000;#FF8C00;#FFF380",
+				"Fırtına;#37474F;#78909C;#CFD8DC", "Şimşek;#FFF700;#FFFFFF;#4DC3FF",
+				"Yağmur;#44607A;#7BA7C9;#CDE8F6", "Bahar;#77DD55;#FFEE88;#FF99BB",
+				"Yaz;#00C6FF;#FFE000;#FF7E00", "Kış;#E8F6FF;#9CCBEB;#4A7FB5",
+				"Ay;#8E9BB5;#E6E9F2;#FFF6D5", "Güneş;#FFF9B0;#FFC300;#FF5700",
+				"Uzay;#0B0C2A;#3A2E78;#8F6BD9", "Retro;#F9C80E;#F86624;#662E9B",
+				"Siberpunk;#FCEE09;#00F0FF;#FF003C", "Bayrak;#E30A17;#FFFFFF;#E30A17"));
 		int builtIn = all.size();
 		all.addAll(this.anvilscribble$themes);
 		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 5);
@@ -336,12 +360,12 @@ abstract class AnvilScreenMixin extends Screen {
 	@Unique
 	private void anvilscribble$pager(int x, int y, int pages) {
 		if (pages <= 0) return;
-		anvilscribble$add("<", "Önceki sayfa", () -> {
-			this.anvilscribble$page = Math.max(0, this.anvilscribble$page - 1);
+		anvilscribble$add("<", "Sayfa " + (this.anvilscribble$page + 1) + "/" + (pages + 1) + " (Shift: 5 geri)", () -> {
+			this.anvilscribble$page = Math.max(0, this.anvilscribble$page - (Minecraft.getInstance().hasShiftDown() ? 5 : 1));
 			anvilscribble$rebuild();
 		}, x, y, 53);
-		anvilscribble$add(">", "Sonraki sayfa", () -> {
-			this.anvilscribble$page = Math.min(pages, this.anvilscribble$page + 1);
+		anvilscribble$add(">", "Sayfa " + (this.anvilscribble$page + 1) + "/" + (pages + 1) + " (Shift: 5 ileri)", () -> {
+			this.anvilscribble$page = Math.min(pages, this.anvilscribble$page + (Minecraft.getInstance().hasShiftDown() ? 5 : 1));
 			anvilscribble$rebuild();
 		}, x + 55, y, 53);
 	}
