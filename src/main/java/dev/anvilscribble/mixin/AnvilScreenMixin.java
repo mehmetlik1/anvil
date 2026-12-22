@@ -1,5 +1,6 @@
 package dev.anvilscribble.mixin;
 
+import dev.anvilscribble.AnvilFrame;
 import dev.anvilscribble.Codes;
 import dev.anvilscribble.ColorWheel;
 import java.io.IOException;
@@ -7,11 +8,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -23,6 +26,9 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.Mixin;
@@ -48,7 +54,7 @@ abstract class AnvilScreenMixin extends Screen {
 	@Unique private final List<String> anvilscribble$favorites = new ArrayList<>();
 	@Unique private final List<String> anvilscribble$themes = new ArrayList<>();
 	@Unique private final Deque<String> anvilscribble$history = new ArrayDeque<>();
-	@Unique private Button anvilscribble$preview;
+	@Unique private AnvilFrame anvilscribble$preview;
 	@Unique private int anvilscribble$page;
 
 	private AnvilScreenMixin(Component title) {
@@ -65,8 +71,7 @@ abstract class AnvilScreenMixin extends Screen {
 		int left = (this.width - 176) / 2;
 		int y = (this.height - 166) / 2;
 
-		this.anvilscribble$preview = anvilscribble$button(Component.literal("Önizleme"), "Adın görüneceği hali",
-				() -> {}, left, y - 20, 176);
+		this.anvilscribble$preview = new AnvilFrame(left, y - 21, 176, 17, Component.literal("Önizleme"));
 		this.addRenderableWidget(this.anvilscribble$preview);
 		this.addRenderableWidget(anvilscribble$button(Component.literal("Araçlar"), "Gizle / göster", () -> {
 			anvilscribble$hidden = !anvilscribble$hidden;
@@ -116,6 +121,13 @@ abstract class AnvilScreenMixin extends Screen {
 		int x = left + 180;
 		int y = (this.height - 166) / 2;
 
+		// Arka planlar önce eklenir ki düğmeler üstte çizilsin.
+		anvilscribble$background(x - 3, y - 3, 114, 177);
+		anvilscribble$background(left - 66, y - 3, 66, 78);
+		anvilscribble$background(left - 3, y + 167, 181, 37);
+
+		anvilscribble$extras(left - 63, y);
+
 		// Stil düğmeleri örsün altında, her sekmede görünür.
 		Component[] labels = {
 			Component.literal("Kalın").withStyle(Style.EMPTY.withBold(true)),
@@ -158,6 +170,136 @@ abstract class AnvilScreenMixin extends Screen {
 	}
 
 	@Unique
+	private List<String> anvilscribble$allThemes() {
+		List<String> all = new ArrayList<>(List.of(
+				"Turuncu-Mor;#FF8800;#AA00FF;", "Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;",
+				"Okyanus;#0033AA;#00AAFF;#00FFCC", "Şeker;#FF55AA;#FFFFFF;#55DDFF",
+				"Altın;#AA7700;#FFEE55;#FFAA00", "Galaksi;#3300AA;#AA00FF;#FF55CC",
+				"Lav;#770000;#FF2200;#FFAA00", "Orman;#004400;#22AA22;#CCFF66",
+				"Gece;#222277;#3355AA;#AAAAFF", "Zehir;#33FF00;#AAFF00;#7700AA",
+				"Gökyüzü;#3399FF;#99DDFF;#FFFFFF", "Gül;#990033;#FF3366;#FFBBCC",
+				"Menekşe;#440088;#8844DD;#DDBBFF", "Nane;#00AA77;#66FFCC;#EEFFF8",
+				"Bakır;#7A3B10;#C86F32;#FFC08A", "Gümüş;#777788;#FFFFFF;#9999AA",
+				"Kan;#FF2222;#660000;", "Kutup;#00FFAA;#00CCFF;#AA66FF",
+				"Neon;#FF00CC;#00FFFF;#CCFF00", "Karpuz;#22AA33;#FFFFFF;#FF3355",
+				"Sonbahar;#AA3300;#FF9900;#886600", "Gri;#FFFFFF;#333333;",
+				"Şafak;#FF5E62;#FF9966;#FFE29F", "Alacakaranlık;#2C3E70;#7B4397;#DC2430",
+				"Sakura;#FF9EC4;#FFD6E7;#FF77AA", "Lavanta;#9D7BD8;#C9B6F2;#F1EAFF",
+				"Turkuaz;#006D77;#00C2C7;#B8FFF9", "Zeytin;#556B2F;#8FAE3C;#D9E68C",
+				"Kiraz;#8B0028;#E0115F;#FF8FAB", "Limon;#FFF200;#D4FF00;#88DD00",
+				"Portakal;#FF6A00;#FF9E2C;#FFD27F", "Mango;#FFB000;#FF7A30;#FF3D68",
+				"Çilek;#D7263D;#FF5C77;#FFC2CC", "Üzüm;#4B1D6B;#8E3FA8;#C77DDB",
+				"Yaban Mersini;#1E2A78;#4A5FD1;#A5B4FC", "Karamel;#8A4B14;#D2903C;#F6D39A",
+				"Kahve;#3B2414;#7A5230;#C9A27E", "Vanilya;#FFF3C4;#FFE8D6;#FFD9A0",
+				"Pamuk Şeker;#FFB3E6;#B3E5FF;#E0BBFF", "Sakız;#FF66C4;#FF99DD;#66E0FF",
+				"Denizkızı;#00C9A7;#4D8DFF;#B967FF", "Mercan;#FF6F61;#FF9A8B;#FFD3B6",
+				"Safir;#082567;#0F52BA;#6FA8FF", "Yakut;#4A0010;#9B111E;#FF4466",
+				"Ametist;#5A2A82;#9966CC;#E3C8FF", "Elmas;#B9F2FF;#FFFFFF;#7DE2FF",
+				"Netherit;#3A3538;#6B5E66;#A89BA3", "Redstone;#5A0000;#FF0000;#FF6B4A",
+				"Lapis;#102A71;#2657C4;#7FA3F0", "Prizmarin;#2E6F69;#63B5A4;#B5F2E0",
+				"Ender;#0B3D35;#1F9E89;#C46BE8", "Nether;#4D0A0A;#A32A1F;#FF8A3D",
+				"End;#3B2A57;#A58AC9;#EEF6B4", "Warden;#05222B;#0E6B75;#39E6E6",
+				"Creeper;#0F7A1F;#5FD35F;#1A3D1A", "Sculk;#031B22;#0A4A57;#29DFEB",
+				"Ejderha;#1A0033;#7A00CC;#FF33FF", "Anka;#FF0000;#FF8C00;#FFF380",
+				"Fırtına;#37474F;#78909C;#CFD8DC", "Şimşek;#FFF700;#FFFFFF;#4DC3FF",
+				"Yağmur;#44607A;#7BA7C9;#CDE8F6", "Bahar;#77DD55;#FFEE88;#FF99BB",
+				"Yaz;#00C6FF;#FFE000;#FF7E00", "Kış;#E8F6FF;#9CCBEB;#4A7FB5",
+				"Ay;#8E9BB5;#E6E9F2;#FFF6D5", "Güneş;#FFF9B0;#FFC300;#FF5700",
+				"Uzay;#0B0C2A;#3A2E78;#8F6BD9", "Retro;#F9C80E;#F86624;#662E9B",
+				"Siberpunk;#FCEE09;#00F0FF;#FF003C", "Bayrak;#E30A17;#FFFFFF;#E30A17"));
+		all.addAll(this.anvilscribble$themes);
+		return all;
+	}
+
+	@Unique
+	private void anvilscribble$background(int x, int y, int width, int height) {
+		AnvilFrame frame = new AnvilFrame(x, y, width, height, Component.empty());
+		this.addRenderableWidget(frame);
+		this.anvilscribble$panel.add(frame);
+	}
+
+	@Unique
+	private void anvilscribble$extras(int x, int y) {
+		anvilscribble$add("Rastgele", "Rastgele bir tema uygular", () -> {
+			if (!anvilscribble$ready() || this.name.getValue().isBlank()) return;
+			anvilscribble$randomTheme();
+			anvilscribble$sound(SoundEvents.BOOK_PAGE_TURN);
+			anvilscribble$rebuild();
+		}, x, y, 60);
+		anvilscribble$add("Sürpriz", "Rastgele tema, çerçeve ve stil", this::anvilscribble$surprise, x, y + 18, 60);
+		anvilscribble$add("Çerçeve", "Sırayla: ★ ⚔ ❤ ✦ ♛ ve çerçevesiz", this::anvilscribble$frame, x, y + 36, 60);
+
+		List<String> settings = new ArrayList<>();
+		anvilscribble$load("anvilscribble-ayarlar.txt", settings);
+		boolean muted = settings.contains("sessiz");
+		anvilscribble$add(muted ? "Ses: Kapalı" : "Ses: Açık", "Mod seslerini aç / kapat", () -> {
+			anvilscribble$save("anvilscribble-ayarlar.txt", muted ? List.of() : List.of("sessiz"));
+			anvilscribble$rebuild();
+		}, x, y + 54, 60);
+	}
+
+	@Unique
+	private static void anvilscribble$sound(SoundEvent sound) {
+		List<String> settings = new ArrayList<>();
+		anvilscribble$load("anvilscribble-ayarlar.txt", settings);
+		if (!settings.contains("sessiz")) {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f));
+		}
+	}
+
+	@Unique
+	private void anvilscribble$randomTheme() {
+		List<String> all = anvilscribble$allThemes();
+		String[] parts = all.get((int) (Math.random() * all.size())).split(";", -1);
+		if (parts.length < 4) return;
+		System.arraycopy(parts, 1, anvilscribble$stops, 0, 3);
+		anvilscribble$gradient();
+	}
+
+	@Unique
+	private void anvilscribble$frame() {
+		if (!anvilscribble$ready() || this.name.getValue().isBlank()) return;
+		String frames = "★⚔❤✦♛";
+		String codes = "((?:&#[0-9a-fA-F]{6}|&[0-9a-frlomnk])*)";
+		String value = this.name.getValue();
+		Matcher framed = Pattern.compile("^" + codes + "([" + frames + "]) (.*) " + codes + "\\2$").matcher(value);
+		int next = 0;
+		if (framed.matches()) {
+			next = frames.indexOf(framed.group(2)) + 1;
+			value = framed.group(1) + framed.group(3);
+		}
+
+		if (next < frames.length()) {
+			Matcher start = Pattern.compile("^" + codes).matcher(value);
+			String prefix = start.find() ? start.group() : "";
+			char symbol = frames.charAt(next);
+			value = prefix + symbol + " " + value.substring(prefix.length()) + " " + symbol;
+		}
+		anvilscribble$replace(value);
+	}
+
+	@Unique
+	private void anvilscribble$surprise() {
+		if (!anvilscribble$ready() || this.name.getValue().isBlank()) return;
+		String original = this.name.getValue();
+		int before = this.anvilscribble$history.size();
+
+		String plain = Codes.decode(original).getString().replaceAll("^[★⚔❤✦♛] | [★⚔❤✦♛]$", "");
+		String frames = "★⚔❤✦♛";
+		char symbol = frames.charAt((int) (Math.random() * frames.length()));
+		if (plain.length() <= 46) plain = symbol + " " + plain + " " + symbol;
+		String[] styles = {"", "&l", "&o"};
+		this.name.setValue(styles[(int) (Math.random() * styles.length)] + plain.replace("&", "&&"));
+		anvilscribble$randomTheme();
+
+		// Tek "Geri al" ile eski ada dönülsün.
+		while (this.anvilscribble$history.size() > before) this.anvilscribble$history.pop();
+		this.anvilscribble$history.push(original);
+		anvilscribble$sound(SoundEvents.ENCHANTMENT_TABLE_USE);
+		anvilscribble$rebuild();
+	}
+
+	@Unique
 	private void anvilscribble$colorTab(int x, int y) {
 		for (int i = 0; i < 16; i++) {
 			String code = "&" + Codes.COLOR_CODES.charAt(i);
@@ -175,10 +317,26 @@ abstract class AnvilScreenMixin extends Screen {
 		ColorWheel wheel = anvilscribble$wheel(x, y + 32,
 				rgb -> hex.setValue(String.format(Locale.ROOT, "#%06X", rgb)));
 		wheel.setColor(anvilscribble$custom);
+		float[] turns = {0.5f, 1f / 12, -1f / 12};
+		String[] tips = {"Karşıt renk", "Yakın renk", "Yakın renk"};
+		Button[] matches = new Button[3];
+		for (int i = 0; i < 3; i++) {
+			float turn = turns[i];
+			matches[i] = anvilscribble$button(
+					Component.literal("■").withColor(ColorWheel.rotate(anvilscribble$custom, turn)),
+					"Uyumlu: " + tips[i] + " (tıkla: seç)",
+					() -> hex.setValue(String.format(Locale.ROOT, "#%06X", ColorWheel.rotate(anvilscribble$custom, turn))),
+					x + i * 36, y + 104, 35);
+			this.addRenderableWidget(matches[i]);
+			this.anvilscribble$panel.add(matches[i]);
+		}
 		hex.setResponder(value -> {
 			int color = anvilscribble$parse(value);
 			if (color < 0) return;
 			anvilscribble$custom = color;
+			for (int i = 0; i < 3; i++) {
+				matches[i].setMessage(Component.literal("■").withColor(ColorWheel.rotate(color, turns[i])));
+			}
 			wheel.setColor(color);
 			apply.setMessage(Component.literal("■").withColor(color));
 		});
@@ -232,44 +390,11 @@ abstract class AnvilScreenMixin extends Screen {
 	@Unique
 	private void anvilscribble$themeTab(int x, int y) {
 		// Hazır temalar ve kaydedilenler: ad;renk1;renk2;renk3
-		List<String> all = new ArrayList<>(List.of(
-				"Turuncu-Mor;#FF8800;#AA00FF;", "Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;",
-				"Okyanus;#0033AA;#00AAFF;#00FFCC", "Şeker;#FF55AA;#FFFFFF;#55DDFF",
-				"Altın;#AA7700;#FFEE55;#FFAA00", "Galaksi;#3300AA;#AA00FF;#FF55CC",
-				"Lav;#770000;#FF2200;#FFAA00", "Orman;#004400;#22AA22;#CCFF66",
-				"Gece;#222277;#3355AA;#AAAAFF", "Zehir;#33FF00;#AAFF00;#7700AA",
-				"Gökyüzü;#3399FF;#99DDFF;#FFFFFF", "Gül;#990033;#FF3366;#FFBBCC",
-				"Menekşe;#440088;#8844DD;#DDBBFF", "Nane;#00AA77;#66FFCC;#EEFFF8",
-				"Bakır;#7A3B10;#C86F32;#FFC08A", "Gümüş;#777788;#FFFFFF;#9999AA",
-				"Kan;#FF2222;#660000;", "Kutup;#00FFAA;#00CCFF;#AA66FF",
-				"Neon;#FF00CC;#00FFFF;#CCFF00", "Karpuz;#22AA33;#FFFFFF;#FF3355",
-				"Sonbahar;#AA3300;#FF9900;#886600", "Gri;#FFFFFF;#333333;",
-				"Şafak;#FF5E62;#FF9966;#FFE29F", "Alacakaranlık;#2C3E70;#7B4397;#DC2430",
-				"Sakura;#FF9EC4;#FFD6E7;#FF77AA", "Lavanta;#9D7BD8;#C9B6F2;#F1EAFF",
-				"Turkuaz;#006D77;#00C2C7;#B8FFF9", "Zeytin;#556B2F;#8FAE3C;#D9E68C",
-				"Kiraz;#8B0028;#E0115F;#FF8FAB", "Limon;#FFF200;#D4FF00;#88DD00",
-				"Portakal;#FF6A00;#FF9E2C;#FFD27F", "Mango;#FFB000;#FF7A30;#FF3D68",
-				"Çilek;#D7263D;#FF5C77;#FFC2CC", "Üzüm;#4B1D6B;#8E3FA8;#C77DDB",
-				"Yaban Mersini;#1E2A78;#4A5FD1;#A5B4FC", "Karamel;#8A4B14;#D2903C;#F6D39A",
-				"Kahve;#3B2414;#7A5230;#C9A27E", "Vanilya;#FFF3C4;#FFE8D6;#FFD9A0",
-				"Pamuk Şeker;#FFB3E6;#B3E5FF;#E0BBFF", "Sakız;#FF66C4;#FF99DD;#66E0FF",
-				"Denizkızı;#00C9A7;#4D8DFF;#B967FF", "Mercan;#FF6F61;#FF9A8B;#FFD3B6",
-				"Safir;#082567;#0F52BA;#6FA8FF", "Yakut;#4A0010;#9B111E;#FF4466",
-				"Ametist;#5A2A82;#9966CC;#E3C8FF", "Elmas;#B9F2FF;#FFFFFF;#7DE2FF",
-				"Netherit;#3A3538;#6B5E66;#A89BA3", "Redstone;#5A0000;#FF0000;#FF6B4A",
-				"Lapis;#102A71;#2657C4;#7FA3F0", "Prizmarin;#2E6F69;#63B5A4;#B5F2E0",
-				"Ender;#0B3D35;#1F9E89;#C46BE8", "Nether;#4D0A0A;#A32A1F;#FF8A3D",
-				"End;#3B2A57;#A58AC9;#EEF6B4", "Warden;#05222B;#0E6B75;#39E6E6",
-				"Creeper;#0F7A1F;#5FD35F;#1A3D1A", "Sculk;#031B22;#0A4A57;#29DFEB",
-				"Ejderha;#1A0033;#7A00CC;#FF33FF", "Anka;#FF0000;#FF8C00;#FFF380",
-				"Fırtına;#37474F;#78909C;#CFD8DC", "Şimşek;#FFF700;#FFFFFF;#4DC3FF",
-				"Yağmur;#44607A;#7BA7C9;#CDE8F6", "Bahar;#77DD55;#FFEE88;#FF99BB",
-				"Yaz;#00C6FF;#FFE000;#FF7E00", "Kış;#E8F6FF;#9CCBEB;#4A7FB5",
-				"Ay;#8E9BB5;#E6E9F2;#FFF6D5", "Güneş;#FFF9B0;#FFC300;#FF5700",
-				"Uzay;#0B0C2A;#3A2E78;#8F6BD9", "Retro;#F9C80E;#F86624;#662E9B",
-				"Siberpunk;#FCEE09;#00F0FF;#FF003C", "Bayrak;#E30A17;#FFFFFF;#E30A17"));
-		int builtIn = all.size();
-		all.addAll(this.anvilscribble$themes);
+		List<String> all = anvilscribble$allThemes();
+		List<String> stars = new ArrayList<>();
+		anvilscribble$load("anvilscribble-yildizli.txt", stars);
+		// Yıldızlılar en başta durur.
+		all.sort(Comparator.comparing((String line) -> !stars.contains(line.split(";", -1)[0])));
 		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 5);
 
 		for (int row = 0; row < 5; row++) {
@@ -278,10 +403,19 @@ abstract class AnvilScreenMixin extends Screen {
 			String theme = all.get(index);
 			String[] parts = theme.split(";", -1);
 			if (parts.length < 4) continue;
+			boolean custom = this.anvilscribble$themes.contains(theme);
+			boolean starred = stars.contains(parts[0]);
+			anvilscribble$add(Component.literal(starred ? "★" : "☆").withColor(starred ? 0xFFDD33 : 0xAAAAAA),
+					starred ? "Yıldızı kaldır" : "Yıldızla", () -> {
+				if (starred) stars.remove(parts[0]);
+				else stars.add(parts[0]);
+				anvilscribble$save("anvilscribble-yildizli.txt", stars);
+				anvilscribble$rebuild();
+			}, x + 95, y + row * 16, 13);
 			anvilscribble$add(Component.literal(parts[0]).withColor(Math.max(0, anvilscribble$parse(parts[1]))),
-					index < builtIn ? "Hazır tema" : "Tıkla: uygula. Shift: sil", () -> {
+					custom ? "Tıkla: uygula. Shift: sil" : "Hazır tema", () -> {
 				if (Minecraft.getInstance().hasShiftDown()) {
-					if (index >= builtIn) {
+					if (custom) {
 						this.anvilscribble$themes.remove(theme);
 						anvilscribble$save("anvilscribble-temalar.txt", this.anvilscribble$themes);
 						anvilscribble$rebuild();
@@ -291,7 +425,8 @@ abstract class AnvilScreenMixin extends Screen {
 				System.arraycopy(parts, 1, anvilscribble$stops, 0, 3);
 				anvilscribble$rebuild();
 				anvilscribble$gradient();
-			}, x, y + row * 16, 108);
+				anvilscribble$sound(SoundEvents.BOOK_PAGE_TURN);
+			}, x, y + row * 16, 93);
 		}
 		anvilscribble$pager(x, y + 81, (all.size() - 1) / 5);
 

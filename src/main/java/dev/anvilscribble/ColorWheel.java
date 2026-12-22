@@ -40,6 +40,14 @@ public final class ColorWheel extends AbstractWidget {
 		this.value = max;
 	}
 
+	/** Rengi çember üzerinde döndürür (turn: 0.5 = karşıt renk). */
+	public static int rotate(int color, float turn) {
+		ColorWheel temp = new ColorWheel(0, 0, rgb -> {});
+		temp.value = -1;
+		temp.setColor(color);
+		return rgb((temp.hue + turn + 1) % 1, temp.saturation, temp.value);
+	}
+
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		float radius = SIZE / 2f;
