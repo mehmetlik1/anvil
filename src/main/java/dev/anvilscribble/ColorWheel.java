@@ -20,6 +20,26 @@ public final class ColorWheel extends AbstractWidget {
 		this.onPick = onPick;
 	}
 
+	/** Kutuya yazılan kodu çember üzerinde gösterir. */
+	public void setColor(int color) {
+		if (color == rgb(this.hue, this.saturation, this.value)) return;
+		float r = ((color >> 16) & 255) / 255f;
+		float g = ((color >> 8) & 255) / 255f;
+		float b = (color & 255) / 255f;
+		float max = Math.max(r, Math.max(g, b));
+		float range = max - Math.min(r, Math.min(g, b));
+
+		float h = 0;
+		if (range > 0) {
+			if (max == r) h = (g - b) / range;
+			else if (max == g) h = (b - r) / range + 2;
+			else h = (r - g) / range + 4;
+		}
+		this.hue = (h / 6 + 1) % 1;
+		this.saturation = max == 0 ? 0 : range / max;
+		this.value = max;
+	}
+
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		float radius = SIZE / 2f;

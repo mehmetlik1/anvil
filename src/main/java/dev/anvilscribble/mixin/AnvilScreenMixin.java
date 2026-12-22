@@ -170,9 +170,16 @@ abstract class AnvilScreenMixin extends Screen {
 				x + 70, y + 49, 38);
 		this.addRenderableWidget(apply);
 		this.anvilscribble$panel.add(apply);
-		anvilscribble$wheel(x, y + 32, rgb -> {
-			anvilscribble$custom = rgb;
-			apply.setMessage(Component.literal("■").withColor(rgb));
+		EditBox hex = anvilscribble$box(String.format(Locale.ROOT, "#%06X", anvilscribble$custom), 7, x, y + 86, 66);
+		ColorWheel wheel = anvilscribble$wheel(x, y + 32,
+				rgb -> hex.setValue(String.format(Locale.ROOT, "#%06X", rgb)));
+		wheel.setColor(anvilscribble$custom);
+		hex.setResponder(value -> {
+			int color = anvilscribble$parse(value);
+			if (color < 0) return;
+			anvilscribble$custom = color;
+			wheel.setColor(color);
+			apply.setMessage(Component.literal("■").withColor(color));
 		});
 
 		String[] symbols = {"★", "⚔", "❤", "☠", "⚡", "✦", "☀", "❄"};
@@ -182,15 +189,16 @@ abstract class AnvilScreenMixin extends Screen {
 				if (!anvilscribble$ready()) return;
 				this.anvilscribble$history.push(this.name.getValue());
 				this.name.insertText(symbol);
-			}, x + (i % 4) * 27, y + 88 + (i / 4) * 16, 26);
+			}, x + i * 13 + 2, y + 104, 13);
 		}
 	}
 
 	@Unique
-	private void anvilscribble$wheel(int x, int y, IntConsumer onPick) {
+	private ColorWheel anvilscribble$wheel(int x, int y, IntConsumer onPick) {
 		ColorWheel wheel = new ColorWheel(x, y, onPick);
 		this.addRenderableWidget(wheel);
 		this.anvilscribble$panel.add(wheel);
+		return wheel;
 	}
 
 	@Unique
@@ -215,19 +223,31 @@ abstract class AnvilScreenMixin extends Screen {
 			this.addRenderableWidget(slots[i]);
 			this.anvilscribble$panel.add(slots[i]);
 		}
-		anvilscribble$wheel(x + 21, y + 18, rgb -> {
-			anvilscribble$stops[anvilscribble$slot] = String.format(Locale.ROOT, "#%06X", rgb);
+		EditBox hex = anvilscribble$box(anvilscribble$stops[anvilscribble$slot], 7, x + 21, y + 72, 66);
+		ColorWheel wheel = anvilscribble$wheel(x + 21, y + 18,
+				rgb -> hex.setValue(String.format(Locale.ROOT, "#%06X", rgb)));
+		wheel.setColor(Math.max(0, anvilscribble$parse(anvilscribble$stops[anvilscribble$slot])));
+		hex.setResponder(value -> {
+			int color = anvilscribble$parse(value);
+			if (color < 0) return;
+			anvilscribble$stops[anvilscribble$slot] = String.format(Locale.ROOT, "#%06X", color);
+			wheel.setColor(color);
 			slots[anvilscribble$slot].setMessage(anvilscribble$slotLabel(anvilscribble$slot));
 		});
-		anvilscribble$add("Uygula", "Seçili renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 73, 53);
-		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 73, 53);
+		anvilscribble$add("Uygula", "Seçili renklerle geçiş yapar", this::anvilscribble$gradient, x, y + 90, 53);
+		anvilscribble$add("Gökkuşağı", "Her harfi ayrı renge boyar", this::anvilscribble$rainbow, x + 55, y + 90, 53);
 	}
 
 	@Unique
 	private void anvilscribble$themeTab(int x, int y) {
 		// Hazır temalar ve kaydedilenler: ad;renk1;renk2;renk3
 		List<String> all = new ArrayList<>(List.of(
-				"Turuncu-Mor;#FF8800;#AA00FF;", "Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;"));
+				"Turuncu-Mor;#FF8800;#AA00FF;", "Ateş;#FF0000;#FF8800;#FFFF00", "Buz;#FFFFFF;#00AAFF;", "Zümrüt;#00AA00;#AAFFAA;",
+				"Okyanus;#0033AA;#00AAFF;#00FFCC", "Şeker;#FF55AA;#FFFFFF;#55DDFF",
+				"Altın;#AA7700;#FFEE55;#FFAA00", "Galaksi;#3300AA;#AA00FF;#FF55CC",
+				"Lav;#770000;#FF2200;#FFAA00", "Orman;#004400;#22AA22;#CCFF66",
+				"Gece;#222277;#3355AA;#AAAAFF", "Zehir;#33FF00;#AAFF00;#7700AA"));
+		int builtIn = all.size();
 		all.addAll(this.anvilscribble$themes);
 		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 4);
 
@@ -238,9 +258,9 @@ abstract class AnvilScreenMixin extends Screen {
 			String[] parts = theme.split(";", -1);
 			if (parts.length < 4) continue;
 			anvilscribble$add(Component.literal(parts[0]).withColor(Math.max(0, anvilscribble$parse(parts[1]))),
-					index < 4 ? "Hazır tema" : "Tıkla: uygula. Shift: sil", () -> {
+					index < builtIn ? "Hazır tema" : "Tıkla: uygula. Shift: sil", () -> {
 				if (Minecraft.getInstance().hasShiftDown()) {
-					if (index >= 4) {
+					if (index >= builtIn) {
 						this.anvilscribble$themes.remove(theme);
 						anvilscribble$save("anvilscribble-temalar.txt", this.anvilscribble$themes);
 						anvilscribble$rebuild();
