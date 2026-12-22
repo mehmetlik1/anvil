@@ -132,7 +132,7 @@ abstract class AnvilScreenMixin extends Screen {
 					left + (i % 3) * 59, y + 170 + (i / 3) * 16, 58);
 		}
 
-		String[] tabs = {"Renk", "Geçiş", "Tema", "Favori"};
+		String[] tabs = {"Renk", "Geçiş", "Tema", "Favori", "Simge"};
 		for (int i = 0; i < tabs.length; i++) {
 			int tab = i;
 			Component label = anvilscribble$tab == i
@@ -141,13 +141,14 @@ abstract class AnvilScreenMixin extends Screen {
 				anvilscribble$tab = tab;
 				this.anvilscribble$page = 0;
 				anvilscribble$rebuild();
-			}, x + (i % 2) * 54, y + (i / 2) * 16, 53);
+			}, x + (i % 3) * 36, y + (i / 3) * 16, 36);
 		}
 
 		if (anvilscribble$tab == 0) anvilscribble$colorTab(x, y + 34);
 		else if (anvilscribble$tab == 1) anvilscribble$gradientTab(x, y + 34);
 		else if (anvilscribble$tab == 2) anvilscribble$themeTab(x, y + 34);
-		else anvilscribble$favoriteTab(x, y + 34);
+		else if (anvilscribble$tab == 3) anvilscribble$favoriteTab(x, y + 34);
+		else anvilscribble$symbolTab(x, y + 34);
 
 		anvilscribble$add("Geri al", "Son düğme işlemini geri alır", () -> {
 			if (anvilscribble$ready() && !this.anvilscribble$history.isEmpty()) {
@@ -181,16 +182,6 @@ abstract class AnvilScreenMixin extends Screen {
 			wheel.setColor(color);
 			apply.setMessage(Component.literal("■").withColor(color));
 		});
-
-		String[] symbols = {"★", "⚔", "❤", "☠", "⚡", "✦", "☀", "❄"};
-		for (int i = 0; i < symbols.length; i++) {
-			String symbol = symbols[i];
-			anvilscribble$add(symbol, "Ada ekle", () -> {
-				if (!anvilscribble$ready()) return;
-				this.anvilscribble$history.push(this.name.getValue());
-				this.name.insertText(symbol);
-			}, x + i * 13 + 2, y + 104, 13);
-		}
 	}
 
 	@Unique
@@ -246,13 +237,19 @@ abstract class AnvilScreenMixin extends Screen {
 				"Okyanus;#0033AA;#00AAFF;#00FFCC", "Şeker;#FF55AA;#FFFFFF;#55DDFF",
 				"Altın;#AA7700;#FFEE55;#FFAA00", "Galaksi;#3300AA;#AA00FF;#FF55CC",
 				"Lav;#770000;#FF2200;#FFAA00", "Orman;#004400;#22AA22;#CCFF66",
-				"Gece;#222277;#3355AA;#AAAAFF", "Zehir;#33FF00;#AAFF00;#7700AA"));
+				"Gece;#222277;#3355AA;#AAAAFF", "Zehir;#33FF00;#AAFF00;#7700AA",
+				"Gökyüzü;#3399FF;#99DDFF;#FFFFFF", "Gül;#990033;#FF3366;#FFBBCC",
+				"Menekşe;#440088;#8844DD;#DDBBFF", "Nane;#00AA77;#66FFCC;#EEFFF8",
+				"Bakır;#7A3B10;#C86F32;#FFC08A", "Gümüş;#777788;#FFFFFF;#9999AA",
+				"Kan;#FF2222;#660000;", "Kutup;#00FFAA;#00CCFF;#AA66FF",
+				"Neon;#FF00CC;#00FFFF;#CCFF00", "Karpuz;#22AA33;#FFFFFF;#FF3355",
+				"Sonbahar;#AA3300;#FF9900;#886600", "Gri;#FFFFFF;#333333;"));
 		int builtIn = all.size();
 		all.addAll(this.anvilscribble$themes);
-		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 4);
+		this.anvilscribble$page = Math.min(this.anvilscribble$page, (all.size() - 1) / 5);
 
-		for (int row = 0; row < 4; row++) {
-			int index = this.anvilscribble$page * 4 + row;
+		for (int row = 0; row < 5; row++) {
+			int index = this.anvilscribble$page * 5 + row;
 			if (index >= all.size()) break;
 			String theme = all.get(index);
 			String[] parts = theme.split(";", -1);
@@ -272,9 +269,9 @@ abstract class AnvilScreenMixin extends Screen {
 				anvilscribble$gradient();
 			}, x, y + row * 16, 108);
 		}
-		anvilscribble$pager(x, y + 65, (all.size() - 1) / 4);
+		anvilscribble$pager(x, y + 81, (all.size() - 1) / 5);
 
-		EditBox themeName = anvilscribble$box("Temam", 16, x, y + 82, 60);
+		EditBox themeName = anvilscribble$box("Temam", 16, x, y + 98, 60);
 		anvilscribble$add("Kaydet", "Geçiş sekmesindeki renkleri bu adla kaydeder", () -> {
 			if (anvilscribble$parse(anvilscribble$stops[0]) < 0 || anvilscribble$parse(anvilscribble$stops[1]) < 0) return;
 			String title = themeName.getValue().replace(";", "").trim();
@@ -284,7 +281,27 @@ abstract class AnvilScreenMixin extends Screen {
 			this.anvilscribble$themes.add(title + ";" + String.join(";", anvilscribble$stops));
 			anvilscribble$save("anvilscribble-temalar.txt", this.anvilscribble$themes);
 			anvilscribble$rebuild();
-		}, x + 62, y + 82, 46);
+		}, x + 62, y + 98, 46);
+	}
+
+	@Unique
+	private void anvilscribble$symbolTab(int x, int y) {
+		// Her satırda 8 sembol.
+		String symbols = "★☆✦✧✪✯✿❀"
+				+ "❄☀☁☂☃☄☽⚡"
+				+ "⚔⚒⛏⚓⚙⚗⚑☠"
+				+ "☢☣♠♣♥♦❤♡"
+				+ "♛♚♜♞♝♟☯☮"
+				+ "♪♫♬✝✞✚❖∞"
+				+ "➤➜←↑→↓✔✘";
+		for (int i = 0; i < symbols.length(); i++) {
+			String symbol = String.valueOf(symbols.charAt(i));
+			anvilscribble$add(symbol, "Ada ekle", () -> {
+				if (!anvilscribble$ready()) return;
+				this.anvilscribble$history.push(this.name.getValue());
+				this.name.insertText(symbol);
+			}, x + (i % 8) * 13 + 2, y + (i / 8) * 16, 13);
+		}
 	}
 
 	@Unique
